@@ -185,3 +185,16 @@ Laravel 13 · Laravel Passport (OAuth server) · Laravel Horizon · Spatie Media
 This frontend (`post-scheduler-frontend`) is MIT licensed — use it however you like.
 
 The backend (`post-scheduler-backend`) is a commercial package sold separately.
+
+---
+
+## More from DineshStack
+
+Built by **[Dinesh Wijethunga](https://dineshstack.com)** — Tech Lead & Senior Full-Stack Engineer.
+
+I write about Next.js, Laravel and production LLM engineering at **[dineshstack.com](https://dineshstack.com)**:
+
+- **[Next.js Build Output Symbols Explained](https://dineshstack.com/en/nextjs-build-output-symbols-explained)** — what `○ ● ƒ ◐` mean, the decision tree Next.js uses to pick one, and where `λ` went
+- **[Server Components vs Client Components](https://dineshstack.com/en/nextjs-16-app-router-server-components-vs-client-components-explained)** — App Router rendering, explained properly
+- **[Real-Time Updates with Laravel Reverb](https://dineshstack.com/en/real-time-shopping-cart-count-laravel-reverb-broadcasting)** — WebSockets between a Laravel API and a React frontend, including the failure modes
+- **[Using Claude AI to Manage a Production Server Safely](https://dineshstack.com/en/how-to-use-claude-ai-to-manage-a-production-server-safely)** — guardrails for AI-driven ops
