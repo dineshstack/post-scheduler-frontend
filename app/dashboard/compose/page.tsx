@@ -319,12 +319,36 @@ export default function ComposePage() {
       media_urls:              mediaItems.map((i) => i.full_url),
       per_platform_overrides:  Object.keys(perOverrides).length ? perOverrides : undefined,
       scheduled_at:            action === 'schedule' ? values.scheduled_at ?? null : null,
-      status:                  action === 'draft' ? 'draft' : 'scheduled',
+      // 'scheduled' means "there is a date". Publish-now has no date, so it
+      // is created as a draft and then published through the publish-now
+      // endpoint below. Sending status 'scheduled' with a null date used to
+      // produce a row the dispatcher could never pick up — it looked queued
+      // and silently never went out.
+      status:                  action === 'schedule' ? 'scheduled' : 'draft',
       blog_slug:               hasBlog ? values.blog_slug : undefined,
       blog_post_type:          hasBlog ? (values.blog_post_type ?? 'article') : undefined,
       blog_locale:             hasBlog ? (values.blog_locale ?? 'en') : undefined,
       notes:                   values.notes,
       first_comment:           values.first_comment || undefined,
+    }
+
+    // Land on the post's own page, not the list — that's where the AI
+    // distribution preview (Twitter/LinkedIn/Facebook/dev.to teasers) lives.
+    // For "Publish now" the post is saved first and then handed to the
+    // publish-now endpoint, which is the only thing that actually sends it.
+    const finish = async (id: number) => {
+      if (action === 'publish') {
+        try {
+          await postsApi.publishNow(id)
+          toast.success('Publishing now.')
+        } catch {
+          // The post is saved either way, so send them to it rather than
+          // losing the draft — they can retry publishing from there.
+          toast.error('Saved, but publishing failed. Try "Publish now" from the post page.')
+        }
+      }
+      qc.invalidateQueries({ queryKey: ['posts'] })
+      router.push(`/dashboard/posts/${id}`)
     }
 
     // A cover was already generated earlier in this session — that silently
@@ -334,8 +358,7 @@ export default function ComposePage() {
       setSavingDraft(true)
       try {
         await postsApi.update(pendingPostId, payload)
-        qc.invalidateQueries({ queryKey: ['posts'] })
-        router.push(`/dashboard/posts/${pendingPostId}`)
+        await finish(pendingPostId)
       } catch {
         toast.error('Failed to save post. Please try again.')
       } finally {
@@ -344,12 +367,7 @@ export default function ComposePage() {
       return
     }
 
-    createPost(
-      payload,
-      // Land on the post's own page, not the list — that's where the AI
-      // distribution preview (Twitter/LinkedIn/Facebook/dev.to teasers) lives.
-      { onSuccess: (post) => router.push(`/dashboard/posts/${post.id}`) }
-    )
+    createPost(payload, { onSuccess: (post) => { void finish(post.id) } })
   }
 
   return (
