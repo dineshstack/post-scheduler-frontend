@@ -455,6 +455,9 @@ export interface DistributionPreview {
   limit?: number
   // linkedin
   article_url?: string | null
+  // Ready-to-paste comment #1 for the "link in comments" reach strategy.
+  // Absent on previews stored before this field existed — regenerate to get it.
+  first_comment?: string | null
   // facebook
   message?: string
   link?: string | null

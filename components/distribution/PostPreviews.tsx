@@ -237,16 +237,63 @@ function SocialPreviewBody({ platform, preview }: { platform: string; preview: D
   }
 
   if (platform === 'linkedin') {
+    const copy = (text: string) => {
+      navigator.clipboard.writeText(text)
+      toast.success('Copied to clipboard.')
+    }
+
     return (
       <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => copy(preview.text ?? '')}
+            className="ml-auto flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline"
+          >
+            <Copy className="h-3 w-3" /> Copy post
+          </button>
+        </div>
         <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4">
           <p className="text-sm text-[var(--text-base)] whitespace-pre-wrap break-words">{preview.text}</p>
         </div>
+
+        {/* Two competing reach strategies — the article card maximises clicks,
+            link-in-comments maximises impressions. Both are ready to paste. */}
         {preview.article_url && (
           <div className="rounded-xl border border-dashed border-[var(--line)] p-3 space-y-1">
-            <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide">Article card</p>
-            <p className="text-[11px] text-[var(--text-faint)]">LinkedIn renders the title + OG image from the live blog page.</p>
+            <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide">
+              Option A · Article card
+            </p>
+            <p className="text-[11px] text-[var(--text-faint)]">
+              Best click-through. LinkedIn renders the title + OG image from the live blog page — once the
+              card appears in the composer you can delete the raw URL line from the text.
+            </p>
             <LinkLine url={preview.article_url} label="Links to" />
+          </div>
+        )}
+
+        {preview.first_comment && (
+          <div className="rounded-xl border border-dashed border-[var(--line)] p-3 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide">
+                Option B · Link in first comment
+              </p>
+              <button
+                type="button"
+                onClick={() => copy(preview.first_comment ?? '')}
+                className="ml-auto flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline"
+              >
+                <Copy className="h-3 w-3" /> Copy comment
+              </button>
+            </div>
+            <p className="text-[11px] text-[var(--text-faint)]">
+              Higher impressions — LinkedIn throttles posts with an outbound link in the body. Post the text
+              with no card, then paste this as the first comment. Tagged{' '}
+              <code className="text-[10px]">utm_medium=social-comment</code> so you can compare it against Option A.
+            </p>
+            <div className="rounded-lg bg-[var(--surface-subtle)] p-2.5">
+              <p className="text-xs text-[var(--text-base)] whitespace-pre-wrap break-all">{preview.first_comment}</p>
+            </div>
           </div>
         )}
       </div>
