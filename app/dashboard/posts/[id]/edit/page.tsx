@@ -70,8 +70,11 @@ const schema = z.object({
     excerpt:          z.string().max(500).optional(),
     category_id:      z.number().optional(),
     tags:             z.array(z.string()).optional(),
-    meta_title:       z.string().max(255).optional(), // soft-guided in BlogSettingsPanel; hard limit enforced by blog API + lint
-    meta_description: z.string().max(500).optional(),
+    // These mirror the blog API's hard limits. They used to be 255/500, which
+    // let an over-length value submit, pass lint as a warning, and only fail as
+    // a 422 inside the queued publish job.
+    meta_title:       z.string().max(70, 'Over 70 characters — the blog rejects it. Google truncates around 60.').optional(),
+    meta_description: z.string().max(160, 'Over 160 characters — the blog rejects it. Rewrite the ending as a full sentence rather than trimming mid-word.').optional(),
     canonical_url:    z.string().optional(),
     is_featured:      z.boolean().optional(),
     allow_comments:   z.boolean().optional(),
@@ -82,7 +85,10 @@ const schema = z.object({
     github_repo_url:  z.string().optional(),
     companion_code_url: z.string().optional(),
     llm_snippet:      z.string().max(1000).optional(),
-    faq: z.array(z.object({ question: z.string(), answer: z.string() })).optional(),
+    faq: z.array(z.object({
+      question: z.string().min(1, 'Every FAQ item needs a question.').max(255),
+      answer:   z.string().min(1, 'Every FAQ item needs an answer.'),
+    })).optional(),
     last_reviewed_at: z.string().optional(),
     pillar_post_id:   z.number().optional(),
     related_post_ids: z.array(z.number()).optional(),

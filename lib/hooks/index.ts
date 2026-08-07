@@ -159,7 +159,24 @@ export function usePublishNow() {
       qc.invalidateQueries({ queryKey: ['posts'] })
       toast.success(' Publishing job dispatched!')
     },
-    onError: () => toast.error('Failed to dispatch publish job.'),
+    // A 422 here carries the pre-publish blockers that stopped the publish.
+    // Reporting only "failed to dispatch" hid the one thing worth reading, so
+    // the author had to go hunting for a reason the server had already sent.
+    onError: (error: unknown) => {
+      const data = (error as { response?: { data?: { lint?: { blockers?: string[] }; message?: string } } })
+        ?.response?.data
+      const blockers = data?.lint?.blockers ?? []
+
+      if (blockers.length > 0) {
+        toast.error(`Publishing blocked: ${blockers[0]}`, {
+          description: blockers.length > 1 ? `+${blockers.length - 1} more — see Pre-publish checks.` : undefined,
+          duration:    8000,
+        })
+        return
+      }
+
+      toast.error(data?.message ?? 'Failed to dispatch publish job.')
+    },
   })
 }
 
