@@ -4,11 +4,12 @@ import { useState } from 'react'
 import {
   BookOpen, CheckSquare, ChevronDown, ChevronRight,
   Copy, Check, Keyboard, Layers, Lightbulb, ListChecks,
-  Loader2, Monitor, Target, TrendingUp, Zap,
+  Info, Loader2, Monitor, ShieldCheck, Target, TrendingUp, Zap,
 } from 'lucide-react'
 import AppLayout from '@/components/layout/AppLayout'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui'
 import { useSeoGuidelines } from '@/lib/hooks'
+import type { SeoChecklistItem, SeoChecklistKind, SeoKeywordStrategy } from '@/lib/types'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -191,31 +192,60 @@ const CHECKLIST_ICONS: Record<string, React.ElementType> = {
 }
 
 const CHECKLIST_LABELS: Record<string, string> = {
-  title:          'Title',
-  url_slug:       'URL Slug',
-  content:        'Content',
-  meta:           'Meta / OG Tags',
-  internal_links: 'Internal Links',
-  tags:           'Tags',
-  images:         'Images',
-  publishing:     'Publishing',
+  the_snippet_rule:            'The Snippet Rule',
+  llm_snippet:                 'LLM Snippet (AI citation)',
+  faq_and_schema:              'FAQ & Schema',
+  title_and_meta_title:        'Title & Meta Title',
+  slug:                        'Slug',
+  content:                     'Content',
+  what_to_write_about:         'What to Write About',
+  internal_links_and_clusters: 'Internal Links & Clusters',
+  tags:                        'Tags',
+  freshness_and_images:        'Freshness & Images',
+  before_publishing:           'Before Publishing',
+  after_publishing:            'After Publishing',
 }
 
-function ChecklistTab({ checklist }: { checklist: Record<string, string[]> }) {
-  const [checked, setChecked] = useState<Record<string, boolean>>({})
+/** Fallback for any key not in the map above — beats printing THE_SNIPPET_RULE. */
+const ACRONYMS: Record<string, string> = { faq: 'FAQ', llm: 'LLM', seo: 'SEO', ctr: 'CTR', og: 'OG' }
 
-  const total    = Object.values(checklist).flat().length
-  const done     = Object.values(checked).filter(Boolean).length
-  const pct      = total > 0 ? Math.round((done / total) * 100) : 0
+function humanise(key: string): string {
+  return key
+    .split('_')
+    .map((w) => ACRONYMS[w] ?? w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ')
+}
+
+function ChecklistTab({
+  checklist,
+  legend,
+}: {
+  checklist: Record<string, SeoChecklistItem[]>
+  legend?: Record<SeoChecklistKind, string>
+}) {
+  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const [showVerified, setShowVerified] = useState(false)
+
+  // Only judgement calls count toward the score. Ticking a box for something
+  // the linter already enforces is busywork, and a 51-item score nobody can
+  // finish reads as broken rather than thorough.
+  const judgementKeys = Object.entries(checklist).flatMap(([category, items]) =>
+    items.map((item, i) => ({ item, key: `${category}-${i}` })).filter((x) => x.item.kind === 'judgement'),
+  )
+  const total = judgementKeys.length
+  const done  = judgementKeys.filter((x) => checked[x.key]).length
+  const pct   = total > 0 ? Math.round((done / total) * 100) : 0
+
+  const autoCount = Object.values(checklist).flat().filter((i) => i.kind === 'auto').length
 
   const toggle = (key: string) => setChecked((p) => ({ ...p, [key]: !p[key] }))
 
   return (
     <div className="space-y-4">
-      {/* Progress bar */}
+      {/* Progress bar — judgement calls only */}
       <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-4 py-3">
         <div className="flex items-center justify-between mb-2">
-          <p className="text-xs font-semibold text-[var(--text-muted)]">Post SEO Score</p>
+          <p className="text-xs font-semibold text-[var(--text-muted)]">Your calls</p>
           <p className="text-xs font-bold text-[var(--accent)]">{done}/{total} · {pct}%</p>
         </div>
         <div className="h-2 rounded-full bg-[var(--line)] overflow-hidden">
@@ -224,61 +254,93 @@ function ChecklistTab({ checklist }: { checklist: Record<string, string[]> }) {
             style={{ width: `${pct}%` }}
           />
         </div>
-        {pct === 100 && (
+        <button
+          type="button"
+          onClick={() => setShowVerified((v) => !v)}
+          className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--text-faint)] hover:text-[var(--accent)] transition-colors"
+        >
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+          {autoCount} more checked for you by the pre-publish lint
+          {showVerified ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+        </button>
+        {pct === 100 && total > 0 && (
           <p className="text-xs text-emerald-500 font-medium mt-2 flex items-center gap-1">
-            <Check className="h-3.5 w-3.5" /> Post is SEO-ready!
+            <Check className="h-3.5 w-3.5" /> Every judgement call made.
           </p>
         )}
       </div>
 
-      {/* Category checklists */}
-      {Object.entries(checklist).map(([category, items]) => (
-        <div key={category}>
-          <p className="text-[10px] font-bold text-[var(--text-faint)] uppercase tracking-widest mb-2">
-            {CHECKLIST_LABELS[category] ?? category}
-          </p>
-          <div className="space-y-1.5">
-            {items.map((item, i) => {
-              const key = `${category}-${i}`
-              const isChecked = !!checked[key]
-              return (
-                <label
-                  key={key}
-                  className="flex items-start gap-3 px-3 py-2 rounded-lg hover:bg-[var(--surface-subtle)] cursor-pointer group transition-colors"
-                >
-                  <div className={`mt-0.5 h-4 w-4 shrink-0 rounded border transition-colors ${
-                    isChecked
-                      ? 'bg-[var(--accent)] border-[var(--accent)]'
-                      : 'border-[var(--line)] group-hover:border-[var(--accent)]/60'
-                  }`}>
-                    {isChecked && <Check className="h-3 w-3 text-white mx-auto mt-0.5" />}
-                  </div>
-                  <input type="checkbox" className="sr-only" checked={isChecked} onChange={() => toggle(key)} />
-                  <span className={`text-xs leading-relaxed transition-colors ${
-                    isChecked ? 'line-through text-[var(--text-faint)]' : 'text-[var(--text-muted)]'
-                  }`}>
-                    {item}
-                  </span>
-                </label>
-              )
-            })}
+      {Object.entries(checklist).map(([category, items]) => {
+        const judgement = items.filter((i) => i.kind === 'judgement')
+        const auto      = items.filter((i) => i.kind === 'auto')
+        const reference = items.filter((i) => i.kind === 'reference')
+        if (!judgement.length && !reference.length && !(showVerified && auto.length)) return null
+
+        return (
+          <div key={category}>
+            <p className="text-[10px] font-bold text-[var(--text-faint)] uppercase tracking-widest mb-2">
+              {CHECKLIST_LABELS[category] ?? humanise(category)}
+            </p>
+            <div className="space-y-1.5">
+              {items.map((item, i) => {
+                const key = `${category}-${i}`
+
+                if (item.kind === 'auto') {
+                  if (!showVerified) return null
+                  return (
+                    <div key={key} className="flex items-start gap-3 px-3 py-2 rounded-lg" title={legend?.auto}>
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500/70" />
+                      <span className="text-xs leading-relaxed text-[var(--text-faint)]">{item.text}</span>
+                    </div>
+                  )
+                }
+
+                if (item.kind === 'reference') {
+                  return (
+                    <div key={key} className="flex items-start gap-3 px-3 py-2 rounded-lg" title={legend?.reference}>
+                      <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-faint)]" />
+                      <span className="text-xs leading-relaxed text-[var(--text-faint)] italic">{item.text}</span>
+                    </div>
+                  )
+                }
+
+                const isChecked = !!checked[key]
+                return (
+                  <label
+                    key={key}
+                    title={legend?.judgement}
+                    className="flex items-start gap-3 px-3 py-2 rounded-lg hover:bg-[var(--surface-subtle)] cursor-pointer group transition-colors"
+                  >
+                    <div className={`mt-0.5 h-4 w-4 shrink-0 rounded border transition-colors ${
+                      isChecked
+                        ? 'bg-[var(--accent)] border-[var(--accent)]'
+                        : 'border-[var(--line)] group-hover:border-[var(--accent)]/60'
+                    }`}>
+                      {isChecked && <Check className="h-3 w-3 text-white mx-auto mt-0.5" />}
+                    </div>
+                    <input type="checkbox" className="sr-only" checked={isChecked} onChange={() => toggle(key)} />
+                    <span className={`text-xs leading-relaxed transition-colors ${
+                      isChecked ? 'line-through text-[var(--text-faint)]' : 'text-[var(--text-muted)]'
+                    }`}>
+                      {item.text}
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
 
       <p className="text-[11px] text-[var(--text-faint)] pt-2">
-        Checkboxes reset on page refresh — use them while writing each post.
+        Checkboxes reset on page refresh — use them while writing each post. Everything marked
+        with a shield is enforced automatically before the post can publish.
       </p>
     </div>
   )
 }
 
-function KeywordsTab({ strategy }: { strategy: {
-  high_volume_categories: Record<string, string>
-  high_intent_topics: Record<string, string>
-  your_unique_niche: { gap: string; opportunity: string; examples: string[] }
-  quick_wins: Record<string, string>
-}}) {
+function KeywordsTab({ strategy }: { strategy: SeoKeywordStrategy }) {
   return (
     <div className="space-y-5">
       {/* Unique niche callout */}
@@ -333,9 +395,9 @@ function KeywordsTab({ strategy }: { strategy: {
 
       {/* High intent topics */}
       <div>
-        <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide mb-2">High Search-Intent Topics</p>
+        <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wide mb-2">High Volume, Saturated — find the angle</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {Object.entries(strategy.high_intent_topics).map(([topic, note]) => (
+          {Object.entries(strategy.high_volume_but_saturated).map(([topic, note]) => (
             <div key={topic} className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2.5">
               <p className="text-xs font-semibold text-[var(--text-base)]">{topic}</p>
               <p className="text-[11px] text-[var(--text-faint)] mt-0.5">{note}</p>
@@ -466,7 +528,7 @@ export default function SeoPage() {
                   <p className="text-xs text-[var(--text-faint)] mt-0.5">Check each item as you write. Resets on page refresh.</p>
                 </div>
               </CardHeader>
-              <CardContent><ChecklistTab checklist={data.seo_checklist} /></CardContent>
+              <CardContent><ChecklistTab checklist={data.seo_checklist} legend={data.checklist_legend} /></CardContent>
             </Card>
           )}
           {activeTab === 'keywords' && (

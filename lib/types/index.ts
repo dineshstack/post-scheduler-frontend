@@ -421,7 +421,8 @@ export interface SeoTechnicalSignal {
 
 export interface SeoKeywordStrategy {
   high_volume_categories: Record<string, string>
-  high_intent_topics: Record<string, string>
+  /** Broad topics you cannot win head-on. Each value names the winnable angle. */
+  high_volume_but_saturated: Record<string, string>
   your_unique_niche: {
     gap: string
     opportunity: string
@@ -430,11 +431,24 @@ export interface SeoKeywordStrategy {
   quick_wins: Record<string, string>
 }
 
+/**
+ * auto      — the pre-publish lint already verifies this; shown as verified.
+ * judgement — a real per-post decision; the only items that get a checkbox.
+ * reference — policy worth knowing, not a per-post action.
+ */
+export type SeoChecklistKind = 'auto' | 'judgement' | 'reference'
+
+export interface SeoChecklistItem {
+  text: string
+  kind: SeoChecklistKind
+}
+
 export interface SeoGuidelines {
   title_formulas: SeoTitleFormula[]
   intro_formula: SeoIntroFormula
   post_structure: Record<string, string[]>
-  seo_checklist: Record<string, string[]>
+  seo_checklist: Record<string, SeoChecklistItem[]>
+  checklist_legend: Record<SeoChecklistKind, string>
   technical_signals: SeoTechnicalSignal[]
   keyword_strategy: SeoKeywordStrategy
   publishing_tips: Record<string, string>
