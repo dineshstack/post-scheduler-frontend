@@ -278,6 +278,8 @@ export default function EditPostPage() {
     if (post.scheduled_at && post.status !== 'published' && post.status !== 'failed') {
       setScheduleMode('schedule')
     }
+    // The API stores plain URLs, so these get placeholder negative ids. They are
+    // still the post's images: saving has to send them back, or they are lost.
     if (post.media_urls?.length) {
       setMediaItems(post.media_urls.map((url, i) => ({
         id: -(i + 1), name: null, alt: null, full_url: url, folder_id: null, media_id: 0,
@@ -314,7 +316,7 @@ export default function EditPostPage() {
         title:                  values.title,
         body:                   values.body,
         platforms:              values.platforms as Platform[],
-        media_urls:             mediaItems.filter((i) => i.id > 0).map((i) => i.full_url),
+        media_urls:             mediaItems.map((i) => i.full_url),
         per_platform_overrides: (() => { const o = buildOverrides(values); return Object.keys(o).length ? o : undefined })(),
         scheduled_at:           action === 'schedule' ? values.scheduled_at ?? null : null,
         status:                 action === 'draft' ? 'draft' : 'scheduled',
@@ -338,7 +340,7 @@ export default function EditPostPage() {
         title:                  values.title,
         body:                   values.body,
         platforms:              values.platforms as Platform[],
-        media_urls:             mediaItems.filter((i) => i.id > 0).map((i) => i.full_url),
+        media_urls:             mediaItems.map((i) => i.full_url),
         per_platform_overrides: Object.keys(overrides).length ? overrides : undefined,
         blog_slug:              hasBlog ? values.blog_slug : undefined,
         blog_post_type:         hasBlog ? (values.blog_post_type ?? 'article') : undefined,
@@ -800,8 +802,10 @@ export default function EditPostPage() {
         onClose={() => setMediaOpen(false)}
         onSelect={(items) =>
           setMediaItems((prev) => {
-            const existing = new Set(prev.map((i) => i.id))
-            return [...prev, ...items.filter((i) => !existing.has(i.id))]
+            // Compare by URL, not id: the images the post was saved with only
+            // have placeholder ids here, so re-picking one would look new.
+            const existing = new Set(prev.map((i) => i.full_url))
+            return [...prev, ...items.filter((i) => !existing.has(i.full_url))]
           })
         }
         multiple
