@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { analyticsApi, analyticsInsightsApi, authApi, blogMetaApi, galleryApi, platformAccountsApi, postIdeasApi, postsApi, seoApi } from '@/lib/api'
 import { useAuthStore } from '@/lib/stores/auth.store'
-import type { Post, StorePostIdeaPayload, StorePostPayload } from '@/lib/types'
+import type { StorePostIdeaPayload, StorePostPayload } from '@/lib/types'
 
 //  Query keys 
 
@@ -110,10 +110,11 @@ export function useGenerateCover(id: number) {
 
   return useMutation({
     mutationFn: () => postsApi.generateCover(id),
-    onSuccess: (item) => {
-      qc.setQueryData(queryKeys.post(id), (post: Post | undefined) =>
-        post ? { ...post, media_urls: [item.full_url, ...(post.media_urls ?? [])] } : post
-      )
+    onSuccess: () => {
+      // The cover is only in the gallery until the post is saved, so the cached
+      // post must not list it. Writing it there also made the edit page reload
+      // its form, which undid unsaved text and image changes.
+      //
       // The gallery picker (MediaLibraryModal) reads a separate ['gallery', ...]
       // query — without this it only shows the new cover after a hard refresh.
       qc.invalidateQueries({ queryKey: ['gallery'] })
